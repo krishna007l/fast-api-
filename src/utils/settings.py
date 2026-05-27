@@ -11,4 +11,3 @@ class Settings(BaseSettings):
     MEMBERSHIP_EXP_TIME : int
 
 settings = Settings()
- 

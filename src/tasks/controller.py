@@ -6,6 +6,7 @@ from src.user.models import UserModel ,MembershipModel
 
 FREE_TASK_LIMIT = 10
 
+
 def has_membership(db: Session,is_user: UserModel):
     return db.query(MembershipModel).filter(MembershipModel.pro_id == is_user.id).first() is not None
 
@@ -30,8 +31,12 @@ def create_task(body:TaskSchema,db:Session,is_user:UserModel):
     
     return new_task
 
-def get_one_task(db: Session,task: str):
+def get_one_task(db: Session,task: str or None = None):
     
+    if not task:
+        onetask : TaskModel = db.query(TaskModel).all()
+        return onetask
+        
     if task.isdigit():
         onetask = db.query(TaskModel).filter(TaskModel.id == int(task) ).all()
     else:
@@ -39,8 +44,7 @@ def get_one_task(db: Session,task: str):
 
     if not onetask:
         raise HTTPException(404,detail = "task id incorrect")
-    
-    
+     
     return{"status":"task fatched done","data":onetask}
 
 def update_task(body:TaskSchema,task_id:int,db: Session,is_user: UserModel):
@@ -93,3 +97,45 @@ def get_task(db: Session,is_user: UserModel):
     onetask = db.query(TaskModel).filter(TaskModel.user_id == is_user.id ).all()
     
     return onetask
+
+def task_table_pagination(db: Session, action: str):
+    TASK_PAGE = 0
+    TASK_FIRST = 0
+    TASK_LAST = 15
+
+    task_page_limit = 15
+
+
+    if action == "next":
+        
+        task_data = (db.query(TaskModel).order_by(TaskModel.id).offset(TASK_FIRST).limit(task_page_limit).all())
+        if not task_data:
+            return {"message": "No more tasks","page": TASK_PAGE}
+
+        TASK_FIRST += task_page_limit
+        TASK_LAST += task_page_limit
+        TASK_PAGE += 1
+
+        return {"data": task_data,"page": TASK_PAGE}
+
+    elif action == "back":
+
+        back = TASK_FIRST - (task_page_limit * 2)
+
+        if back < 0:
+            return {"Status": "Already first page"}
+
+        task_data = (db.query(TaskModel).order_by(TaskModel.id).offset(back).limit(task_page_limit).all())
+
+        if not task_data:
+            return {"Status": "data not found"}
+
+        TASK_FIRST = back + task_page_limit
+        TASK_LAST = TASK_FIRST + task_page_limit
+        TASK_PAGE -= 1
+
+        return {"data": task_data,"page": TASK_PAGE}
+
+    return {
+        "message": "Invalid action use next or previous"
+    }
