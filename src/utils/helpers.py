@@ -15,7 +15,7 @@ def is_authenticated_username(request:Request ,db: Session = Depends(get_db)):
             raise HTTPException(401,detail = "you are unauthorise")
         token = token.split(" ")[-1]
         
-        data = jwt.decode(token,settings.SECRET_KEY,settings.ALGORITHM)
+        data = jwt.decode(token,settings.SECRET_KEY,algorithms=[settings.ALGORITHM])
         
         user_id = data.get("_id")
         
@@ -37,7 +37,7 @@ def Master_token(request:Request ,db: Session = Depends(get_db)):
             raise HTTPException(401,detail = "you are token")
         token = token.split(" ")[-1]
         
-        data = jwt.decode(token,settings.MEMBERSHIP_KEY,settings.ALGORITHM)
+        data = jwt.decode(token,settings.MEMBERSHIP_KEY,algorithms=[settings.ALGORITHM])
         
         user_id = data.get("_id")
         

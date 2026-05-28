@@ -6,7 +6,6 @@ from src.user.models import UserModel ,MembershipModel
 
 FREE_TASK_LIMIT = 10
 
-
 def has_membership(db: Session,is_user: UserModel):
     return db.query(MembershipModel).filter(MembershipModel.pro_id == is_user.id).first() is not None
 
@@ -31,31 +30,37 @@ def create_task(body:TaskSchema,db:Session,is_user:UserModel):
     
     return new_task
 
-def get_one_task(db: Session,task: str or None = None):
+def get_one_task(db: Session, is_user: UserModel, task: str | None = None):
     
     if not task:
-        onetask : TaskModel = db.query(TaskModel).all()
+        onetask = db.query(TaskModel).filter(TaskModel.user_id == is_user.id).all()
         return onetask
         
     if task.isdigit():
-        onetask = db.query(TaskModel).filter(TaskModel.id == int(task) ).all()
+        onetask = db.query(TaskModel).filter(
+            TaskModel.id == int(task),
+            TaskModel.user_id == is_user.id
+        ).all()
     else:
-        onetask = db.query(TaskModel).filter(TaskModel.title == task ).all()
+        onetask = db.query(TaskModel).filter(
+            TaskModel.title == task,
+            TaskModel.user_id == is_user.id
+        ).all()
 
     if not onetask:
-        raise HTTPException(404,detail = "task id incorrect")
+        raise HTTPException(404,detail = "task not found")
      
     return{"status":"task fatched done","data":onetask}
 
 def update_task(body:TaskSchema,task_id:int,db: Session,is_user: UserModel):
     
-    onetask:TaskModel = db.query(TaskModel).get(task_id)
+    onetask: TaskModel | None = db.get(TaskModel, task_id)
     
     if not onetask:
-        raise HTTPException(404,detail = "task id not incorrect")
+        raise HTTPException(404,detail = "task not found")
     
     if onetask.user_id != is_user.id:
-        raise HTTPException(401,detail = "you are not allowed to update task")
+        raise HTTPException(403,detail = "you are not allowed to update task")
     onetask.title = body.title
     onetask.description = body.description
     onetask.is_completed = body.is_completed 
@@ -68,17 +73,17 @@ def update_task(body:TaskSchema,task_id:int,db: Session,is_user: UserModel):
     return onetask
 
 def delete_task(db: Session,id_del: int,is_user:UserModel):
-    id = db.query(TaskModel).get(id_del)
-    if not id:
-        raise HTTPException(404,detail = "task id not incorrect")
+    task = db.get(TaskModel, id_del)
+    if not task:
+        raise HTTPException(404,detail = "task not found")
     
-    if id.user_id != is_user.id:
-        raise HTTPException(401,detail = "you are not allowed to deleted task")
+    if task.user_id != is_user.id:
+        raise HTTPException(403,detail = "you are not allowed to delete task")
 
     if not has_membership(db,is_user):
         raise HTTPException(403,detail = "Free users cannot delete tasks. Upgrade membership to delete tasks.")
     
-    db.delete(id)
+    db.delete(task)
     db.commit()
     
     return{"status":"data clear..."}
@@ -98,44 +103,27 @@ def get_task(db: Session,is_user: UserModel):
     
     return onetask
 
-def task_table_pagination(db: Session, action: str):
-    TASK_PAGE = 0
-    TASK_FIRST = 0
-    TASK_LAST = 15
+def task_table_pagination(db: Session, is_user: UserModel, action: str, page: int = 1, limit: int = 15):
+    if limit < 1 or limit > 100:
+        raise HTTPException(400, detail="limit must be between 1 and 100")
 
-    task_page_limit = 15
-
+    if page < 1:
+        raise HTTPException(400, detail="page must be greater than 0")
 
     if action == "next":
-        
-        task_data = (db.query(TaskModel).order_by(TaskModel.id).offset(TASK_FIRST).limit(task_page_limit).all())
-        if not task_data:
-            return {"message": "No more tasks","page": TASK_PAGE}
+        page += 1
+    elif action in ("back", "previous"):
+        page = max(1, page - 1)
+    elif action not in ("current", "page"):
+        raise HTTPException(400, detail="Invalid action use next, back, previous, current, or page")
 
-        TASK_FIRST += task_page_limit
-        TASK_LAST += task_page_limit
-        TASK_PAGE += 1
-
-        return {"data": task_data,"page": TASK_PAGE}
-
-    elif action == "back":
-
-        back = TASK_FIRST - (task_page_limit * 2)
-
-        if back < 0:
-            return {"Status": "Already first page"}
-
-        task_data = (db.query(TaskModel).order_by(TaskModel.id).offset(back).limit(task_page_limit).all())
-
-        if not task_data:
-            return {"Status": "data not found"}
-
-        TASK_FIRST = back + task_page_limit
-        TASK_LAST = TASK_FIRST + task_page_limit
-        TASK_PAGE -= 1
-
-        return {"data": task_data,"page": TASK_PAGE}
+    offset = (page - 1) * limit
+    query = db.query(TaskModel).filter(TaskModel.user_id == is_user.id).order_by(TaskModel.id)
+    task_data = query.offset(offset).limit(limit).all()
 
     return {
-        "message": "Invalid action use next or previous"
+        "data": task_data,
+        "page": page,
+        "limit": limit,
+        "has_more": query.offset(offset + limit).limit(1).first() is not None
     }

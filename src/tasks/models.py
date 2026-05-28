@@ -5,9 +5,9 @@ class TaskModel(Base):
     
     __tablename__ = 'tasks'
     
-    id =Column(Integer,primary_key = True)
-    title = Column(String)
-    description = Column(String)
-    is_completed = Column(Boolean,default = False)
+    id = Column(Integer, primary_key=True)
+    title = Column(String, nullable=False)
+    description = Column(String, nullable=False, default="")
+    is_completed = Column(Boolean, default=False)
 
-    user_id = Column(Integer,ForeignKey("user_tabel.id",ondelete = "CASC")) 
+    user_id = Column(Integer, ForeignKey("user_tabel.id", ondelete="CASCADE"), nullable=False) 

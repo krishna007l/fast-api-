@@ -16,4 +16,4 @@ class LoginSchema(BaseModel):
     password : str
 
 class MembershipSchema(BaseModel):
-    pro_id : int
+    pro_id : int 
